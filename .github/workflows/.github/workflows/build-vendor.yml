@@ -1,0 +1,87 @@
+
+name: Build Bagisto Vendor
+
+on:
+  workflow_dispatch:
+  push:
+    paths:
+      - 'composer.json'
+      - 'composer.lock'
+      - 'packages/**'
+      - '.github/workflows/build-vendor.yml'
+
+permissions:
+  contents: read
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+
+    steps:
+      - name: Checkout Bagisto source
+        uses: actions/checkout@v4
+
+      - name: Setup PHP 8.3
+        uses: shivammathur/setup-php@v2
+        with:
+          php-version: '8.3'
+          extensions: >
+            bcmath,
+            calendar,
+            curl,
+            dom,
+            exif,
+            fileinfo,
+            gd,
+            intl,
+            mbstring,
+            pdo_mysql,
+            pdo_sqlite,
+            pcntl,
+            redis,
+            simplexml,
+            xml,
+            xmlreader,
+            xmlwriter,
+            zip
+          tools: composer:v2
+          coverage: none
+
+      - name: Check Composer files
+        run: |
+          test -f composer.json
+          test -f composer.lock
+          test -d packages
+          php -v
+          composer --version
+
+      - name: Install production dependencies
+        env:
+          COMPOSER_MIRROR_PATH_REPOS: '1'
+          COMPOSER_MAX_PARALLEL_HTTP: '4'
+        run: |
+          composer install \
+            --no-dev \
+            --prefer-dist \
+            --no-interaction \
+            --no-progress \
+            --no-scripts \
+            --optimize-autoloader
+
+      - name: Verify dependencies
+        run: |
+          test -f vendor/autoload.php
+          composer check-platform-reqs --no-dev
+
+      - name: Package vendor
+        run: |
+          zip -qr vendor-linux-php83.zip vendor
+          ls -lh vendor-linux-php83.zip
+
+      - name: Upload vendor artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: bagisto-vendor-php83
+          path: vendor-linux-php83.zip
+          if-no-files-found: error
+          retention-days: 7
